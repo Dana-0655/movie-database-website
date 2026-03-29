@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MovieUniverse - THE UNIVERSE</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+    <link rel="stylesheet" href="css/animations.css">
+    <style>
+        /* Prevent white flash before CSS loads */
+        html, body {
+            background-color: #0f0f1e !important;
+            margin: 0;
+            padding: 0;
+            color: white;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        #particles {
+            background-color: #0f0f1e;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Particle Background Canvas -->
+    <canvas id="particles"></canvas>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">🎬 MovieUniverse</a>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="active">Home</a></li>
+                <li><a href="search.html">Search</a></li>
+                <li><a href="analytics.html">Analytics</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h1 class="glow-text">THE UNIVERSE</h1>
+            <p class="tagline">Discover Movies. Explore Worlds. Share Stories.</p>
+            
+            <!-- Search Bar with Mic Button -->
+            <div class="search-container">
+                <div class="search-box">
+                    <input type="text" id="homeSearch" placeholder="Search movies..." class="search-input">
+                    <button id="clearHome" class="clear-search-btn" style="display: none;" onclick="clearSearch('homeSearch')">&times;</button>
+                    <button onclick="goToSearch()" class="search-btn">🔍 Search</button>
+                    <button onclick="startVoiceSearch()" class="voice-btn" title="Voice Search">🎤</button>
+                </div>
+
+                
+                <!-- Autocomplete Dropdown -->
+                <div id="autocompleteDropdown" class="autocomplete-dropdown" style="display: none;">
+                    <div id="autocompleteList" class="autocomplete-list"></div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Movie Poster Carousel (3D) -->
+    <section class="featured">
+        <div class="container">
+            <h2 class="section-title">🎬 Top Picks</h2>
+            <div class="carousel-container">
+                <div class="carousel-track" id="carouselTrack"></div>
+                <div class="carousel-nav">
+                    <button class="carousel-btn" onclick="previousCarousel()">❮</button>
+                    <button class="carousel-btn" onclick="nextCarousel()">❯</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Trending Movies Section -->
+    <section class="featured">
+        <div class="container">
+            <h2 class="section-title">🔥 Trending Now</h2>
+            <div class="movies-scroll-row" id="trendingMovies">
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Top Rated Movies Section -->
+    <section class="featured top-rated">
+        <div class="container">
+            <h2 class="section-title">⭐ Top Rated Movies</h2>
+            <div class="movies-scroll-row" id="topRatedMovies">
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Action Movies Section -->
+    <section class="featured action-movies">
+        <div class="container">
+            <h2 class="section-title">💥 Action Movies</h2>
+            <div class="movies-scroll-row" id="actionMovies">
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Animation Movies Section -->
+    <section class="featured animation-movies">
+        <div class="container">
+            <h2 class="section-title">✨ Animation</h2>
+            <div class="movies-scroll-row" id="animationMovies">
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comedy Movies Section -->
+    <section class="featured comedy-movies">
+        <div class="container">
+            <h2 class="section-title">😂 Comedy Hits</h2>
+            <div class="movies-scroll-row" id="comedyMovies">
+                <div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2026 MovieUniverse. All rights reserved.</p>
+    </footer>
+
+    <!-- JavaScript Files -->
+    <script src="js/config.js"></script>
+    <script src="js/particles.js"></script>
+    <script src="js/voice.js?v=5"></script>
+    <script src="js/search.js?v=3"></script>
+    <script src="js/analytics.js"></script>
+
+    <script>
+        const apiUrl = API_BASE_URL;
+        let carouselMovies = [];
+        let currentCarouselIndex = 0;
+
+        /**
+         * Local poster overrides for movies with missing/broken remote posters
+         */
+        const posterFallbackMap = {
+            'planet earth': 'images/planet_earth.png',
+            'adama': 'images/adama.png',
+            'stormy night': 'images/stormy_night.png',
+            'fimfèrum 2': 'images/fimferum_2.png',
+            'the godfather': 'images/the_godfather.png'
+        };
+
+        /**
+         * Get poster URL — checks local override map first, then remote URL
+         */
+        function getMoviePosterSrc(movie) {
+            const key = (movie.title || '').toLowerCase();
+            if (posterFallbackMap[key]) return posterFallbackMap[key];
+            if (movie.poster && (movie.poster.startsWith('http') || movie.poster.startsWith('assets/'))) return movie.poster;
+            return null;
+        }
+
+        /**
+         * Generate a premium CSS-based poster when regular image is missing
+         */
+        function getPremiumPoster(movie) {
+            const src = getMoviePosterSrc(movie);
+            if (src) {
+                return `<img src="${src}" alt="${movie.title}" onerror="this.parentElement.innerHTML=getPremiumFallback('${movie.title.replace(/'/g, "\\'")}')">`;
+            }
+            return getPremiumFallback(movie.title);
+        }
+
+        function getPremiumFallback(title) {
+            const colors = [
+                ['#45B7D1', '#1a1a2e'],
+                ['#FF6B6B', '#1a1a2e'],
+                ['#4ECDC4', '#1a1a2e'],
+                ['#FFA07A', '#1a1a2e'],
+                ['#9B59B6', '#1a1a2e']
+            ];
+            const charCodeSum = title.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+            const colorPair = colors[charCodeSum % colors.length];
+            
+            return `
+                <div style="width: 100%; height: 100%; background: linear-gradient(135deg, ${colorPair[0]}, ${colorPair[1]}); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; text-align: center; position: relative; overflow: hidden;">
+                    <span style="font-size: 2.5rem; margin-bottom: 0.5rem;">🎬</span>
+                    <h3 style="color: white; font-size: 1rem; margin: 0; text-transform: uppercase; font-weight: 800; text-shadow: 1px 1px 3px rgba(0,0,0,0.5);">${title}</h3>
+                </div>
+            `;
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTrendingMovies();
+            loadTopRatedMovies();
+            loadCarouselMovies();
+            
+            // Load genre categories
+            loadGenreMovies('Action', 'actionMovies');
+            loadGenreMovies('Animation', 'animationMovies');
+            loadGenreMovies('Comedy', 'comedyMovies');
+            
+            setupSearchAutocomplete();
+            setupIntersectionObserver();
+            setupVoiceBtnAnimation();
+        });
+
+        /**
+         * Setup Intersection Observer for scroll animations
+         */
+        function setupIntersectionObserver() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('fade-in-up');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            // Observe all movie cards and feature cards
+            document.querySelectorAll('.movie-card, .stat-card').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(30px)';
+                observer.observe(el);
+            });
+        }
+
+        /**
+         * Setup voice button pulse animation
+         */
+        function setupVoiceBtnAnimation() {
+            const voiceBtn = document.querySelector('.voice-btn');
+            if (voiceBtn) {
+                voiceBtn.addEventListener('click', () => {
+                    voiceBtn.classList.add('listening');
+                    setTimeout(() => {
+                        voiceBtn.classList.remove('listening');
+                    }, 3000);
+                });
+            }
+        }
+
+        /**
+         * Load carousel movies
+         */
+        function loadCarouselMovies() {
+            fetch(`${apiUrl}/movies/trending`)
+                .then(res => res.json())
+                .then(movies => {
+                    carouselMovies = (movies || []).slice(0, 8);
+                    renderCarousel();
+                })
+                .catch(err => console.error('Error loading carousel:', err));
+        }
+
+        /**
+         * Render 3D carousel
+         */
+        function renderCarousel() {
+            if (carouselMovies.length === 0) return;
+
+            const track = document.getElementById('carouselTrack');
+            track.innerHTML = carouselMovies.map((movie, index) => {
+                let slideClass = 'hidden';
+                if (index === currentCarouselIndex) slideClass = 'active';
+                else if (index === (currentCarouselIndex - 1 + carouselMovies.length) % carouselMovies.length) slideClass = 'prev';
+                else if (index === (currentCarouselIndex + 1) % carouselMovies.length) slideClass = 'next';
+
+                return `
+                    <div class="carousel-slide ${slideClass}" onclick="goToMovieDetail('${movie.id}')">
+                        <div style="font-size: 4rem; display: flex; align-items: center; justify-content: center; background: rgba(69, 183, 209, 0.2); height: 100%;">🎬</div>
+                        <div class="carousel-info">
+                            <strong>${movie.title}</strong>
+                            <p>${movie.year || 'N/A'}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Navigate carousel
+         */
+        function nextCarousel() {
+            currentCarouselIndex = (currentCarouselIndex + 1) % carouselMovies.length;
+            renderCarousel();
+        }
+
+        function previousCarousel() {
+            currentCarouselIndex = (currentCarouselIndex - 1 + carouselMovies.length) % carouselMovies.length;
+            renderCarousel();
+        }
+
+        // Global deduplication: tracks movie titles shown in any section
+        const shownMovieIds = new Set();
+
+        /**\n         * Helper: deduplicate movies within one list by title (case-insensitive)\n         */
+        function dedupeByTitle(movies) {
+            const seen = new Set();
+            return movies.filter(m => {
+                const key = (m.title || '').toLowerCase().trim();
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        }
+
+        /**
+         * Helper: render a movie card HTML
+         */
+        function movieCardHTML(movie, index) {
+            return `<div class="movie-card" style="animation-delay: ${index * 0.1}s; opacity: 0; transform: translateY(30px);" onclick="goToMovieDetail('${movie.id}')">
+                <div class="movie-info">
+                    <h3>${movie.title}</h3>
+                    <p class="year-rating">${movie.year || 'N/A'}</p>
+                </div>
+            </div>`;
+        }
+
+        /**
+         * Scroll a row left or right (kept for potential future use)
+         */
+        function scrollRow(id, direction) {
+            const el = document.getElementById(id);
+            if (el) el.scrollBy({ left: direction * 600, behavior: 'smooth' });
+        }
+
+        /**
+         * Enable click-drag (swipe) scroll on all .movies-scroll-row elements
+         */
+        function initDragScroll() {
+            document.querySelectorAll('.movies-scroll-row').forEach(el => {
+                let isDown = false, startX, scrollLeft;
+                el.style.userSelect = 'none';
+                el.style.cursor = 'grab';
+
+                el.addEventListener('mousedown', e => {
+                    isDown = true;
+                    el.style.cursor = 'grabbing';
+                    startX = e.pageX - el.offsetLeft;
+                    scrollLeft = el.scrollLeft;
+                });
+                el.addEventListener('mouseleave', () => { isDown = false; el.style.cursor = 'grab'; });
+                el.addEventListener('mouseup', () => { isDown = false; el.style.cursor = 'grab'; });
+                el.addEventListener('mousemove', e => {
+                    if (!isDown) return;
+                    e.preventDefault();
+                    const x = e.pageX - el.offsetLeft;
+                    el.scrollLeft = scrollLeft - (x - startX) * 1.5;
+                });
+            });
+        }
+
+        /**
+         * Load trending movies, then chain top-rated after
+         */
+        function loadTrendingMovies() {
+            const container = document.getElementById('trendingMovies');
+            
+            fetch(`${apiUrl}/movies/trending`)
+                .then(res => res.json())
+                .then(movies => {
+                    if (!movies || movies.length === 0) {
+                        container.innerHTML = '<p class="no-results" style="text-align:center; padding:2rem; color:#999;">the movie currently not available 🎬</p>';
+                        loadTopRatedMovies(); // still load next section
+                        return;
+                    }
+                    // Deduplicate only within this section
+                    const unique = dedupeByTitle(movies);
+
+                    container.innerHTML = unique.map((movie, index) => movieCardHTML(movie, index)).join('');
+                    setupIntersectionObserver();
+                    initDragScroll(); // enable swipe/drag scroll
+                    // Load top rated AFTER trending
+                    loadTopRatedMovies();
+                })
+                .catch(err => {
+                    console.error('Error loading trending movies:', err);
+                    container.innerHTML = '<p class="error" style="text-align:center; padding:2rem; color:#FF6B6B;">the movie currently not available 🎬</p>';
+                    loadTopRatedMovies();
+                });
+        }
+
+        /**
+         * Load top-rated movies — always shows top 10 by rating
+         */
+        function loadTopRatedMovies() {
+            const container = document.getElementById('topRatedMovies');
+            
+            fetch(`${apiUrl}/movies/trending`)
+                .then(res => res.json())
+                .then(movies => {
+                    if (!movies || movies.length === 0) {
+                        container.innerHTML = '<p class="no-results" style="text-align:center; padding:2rem; color:#999;">the movie currently not available 🎬</p>';
+                        return;
+                    }
+                    
+                    // Deduplicate only within this section
+                    const uniqueTopRated = dedupeByTitle(
+                        movies.sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0))
+                    ).slice(0, 30);
+
+                    container.innerHTML = uniqueTopRated.map((movie, index) => movieCardHTML(movie, index)).join('');
+                    setupIntersectionObserver();
+                    // Apply drag scroll to this newly populated row
+                    initDragScroll();
+                })
+                .catch(err => {
+                    console.error('Error loading top-rated movies:', err);
+                    container.innerHTML = '<p class="error" style="text-align:center; padding:2rem; color:#FF6B6B;">the movie currently not available 🎬</p>';
+                });
+        }
+
+        /**
+         * Go to search results
+         */
+        function goToSearch() {
+            const query = document.getElementById('homeSearch').value.trim();
+            if (query) {
+                // Store query in sessionStorage so search page can pick it up even after redirect
+                sessionStorage.setItem('pendingSearch', query);
+                window.location.href = `search.html?q=${encodeURIComponent(query)}`;
+            }
+        }
+
+
+        /**
+         * Start voice search
+         */
+        function startVoiceSearch() {
+            if (typeof voiceManager === 'undefined' || !voiceManager.isSupported()) {
+                alert('Voice search is not supported in your browser');
+                return;
+            }
+
+            document.querySelector('.voice-btn').classList.add('listening');
+            startListening((transcript) => {
+                document.querySelector('.voice-btn').classList.remove('listening');
+                document.getElementById('homeSearch').value = transcript;
+                setTimeout(() => goToSearch(), 400);
+            });
+        }
+
+        async function loadFallbackMovies(container) {
+            try {
+                const res = await fetch(`${apiUrl}/movies/trending`);
+                const movies = await res.json();
+                
+                // Deduplicate only within this section
+                const top10 = dedupeByTitle(
+                    movies.sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0))
+                ).slice(0, 30);
+                
+                container.innerHTML = top10.map((movie, index) => movieCardHTML(movie, index)).join('');
+                setupIntersectionObserver();
+                initDragScroll();
+            } catch (e) {
+                container.innerHTML = '<p class="error" style="padding:2rem;color:#FF6B6B;text-align:center;">the movie currently not available 🎬</p>';
+            }
+        }
+
+        /**
+         * Load movies by genre
+         */
+        async function loadGenreMovies(genre, elementId) {
+            const container = document.getElementById(elementId);
+            try {
+                const response = await fetch(`${apiUrl}/movies/genre/${genre}`);
+                const movies = await response.json();
+                
+                if (!movies || movies.length === 0) {
+                    // Fallback: show top 10 highest rated movies
+                    await loadFallbackMovies(container);
+                    return;
+                }
+
+                // Deduplicate only within this API response
+                const unique = dedupeByTitle(movies).slice(0, 30);
+                
+                // If all genre movies already shown (not possible anymore without global filter, but keep check), fallback to top-rated
+                if (unique.length === 0) {
+                    await loadFallbackMovies(container);
+                    return;
+                }
+
+                container.innerHTML = unique.map((movie, index) => movieCardHTML(movie, index)).join('');
+                setupIntersectionObserver();
+                initDragScroll();
+            } catch (err) {
+                console.error(`Error loading ${genre} movies:`, err);
+                container.innerHTML = '<p class="error" style="padding: 2rem; color: #FF6B6B; text-align:center;">the movie currently not available 🎬</p>';
+            }
+        }
+    </script>
