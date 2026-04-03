@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Movies - MovieUniverse</title>
+    <link rel="stylesheet" href="css/style.css?v=2">
+    <link rel="stylesheet" href="css/animations.css">
+    <style>
+        /* 3D Card Effects */
+        .movie-card-3d {
+            perspective: 1000px;
+            height: 420px;
+            background: transparent;
+            margin-bottom: 1rem;
+        }
+
+        .movie-card-3d .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform-style: preserve-3d;
+        }
+
+        .movie-card-3d:hover .card-inner {
+            transform: rotateY(15deg) rotateX(5deg) scale(1.05);
+        }
+
+        .movie-card-3d .card-front,
+        .movie-card-3d .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .movie-card-3d .card-front {
+            background: linear-gradient(135deg, rgba(69, 183, 209, 0.2), rgba(78, 205, 196, 0.2));
+            border: 1px solid rgba(69, 183, 209, 0.3);
+            border-radius: 12px;
+            overflow: hidden;
+            z-index: 2;
+        }
+
+        .movie-card-3d .card-back {
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.2), rgba(255, 160, 122, 0.2));
+            border: 1px solid rgba(255, 107, 107, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transform: rotateY(180deg);
+            color: #e0e0e0;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            overflow-y: auto;
+        }
+
+        /* Filter Section Styling */
+        .filter-section {
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(26, 26, 46, 0.8), rgba(22, 33, 62, 0.8));
+            border: 1px solid rgba(69, 183, 209, 0.2);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .filter-input {
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(69, 183, 209, 0.3);
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 0.95rem;
+        }
+
+        .filter-input::placeholder {
+            color: rgba(224, 224, 224, 0.5);
+        }
+
+        .filter-input:focus {
+            outline: none;
+            border-color: #45B7D1;
+            background: rgba(69, 183, 209, 0.1);
+        }
+
+        .filter-btn {
+            padding: 0.75rem 2rem;
+            background: linear-gradient(45deg, #45B7D1, #4ECDC4);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .filter-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(69, 183, 209, 0.3);
+        }
+
+        /* Results Info */
+        .results-info {
+            margin: 2rem 0 1.5rem;
+            padding: 1rem;
+            background: rgba(69, 183, 209, 0.1);
+            border-left: 3px solid #45B7D1;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            color: #45B7D1;
+        }
+
+        /* Search Box Styling */
+        .search-section .search-box {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .search-input-large {
+            flex: 1;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid #45B7D1;
+            border-radius: 12px;
+            color: #e0e0e0;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .search-input-large:focus {
+            outline: none;
+            background: rgba(69, 183, 209, 0.15);
+            box-shadow: 0 0 20px rgba(69, 183, 209, 0.3);
+        }
+
+        /* Responsive Grid Adjustments */
+        @media (max-width: 768px) {
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .movie-card-3d:hover .card-inner {
+                transform: rotateY(0deg) rotateX(0deg) scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Particle Background -->
+    <canvas id="particles"></canvas>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">🎬 MovieUniverse</a>
+            <ul class="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="search.html" class="active">Search</a></li>
+                <li><a href="analytics.html">Analytics</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Search Section -->
+    <section class="search-section">
+        <div class="container">
+            <h1 class="glow-text" style="text-align: center; margin-bottom: 2rem;">Search Movies</h1>
+            
+            <!-- Search Box -->
+            <div class="search-container" style="margin-bottom: 2rem;">
+                <div class="search-box">
+                    <input type="text" id="searchQuery" placeholder="Search movies..." class="search-input-large">
+                    <button id="clearSearch" class="clear-search-btn" style="display: none;" onclick="clearSearch('searchQuery')">&times;</button>
+                    <button onclick="performSearch()" class="search-btn" style="padding: 1rem 2rem;">🔍</button>
+                    <button onclick="startVoiceSearch()" class="voice-btn">🎤</button>
+                </div>
+                <div id="autocomplete" class="autocomplete-list"></div>
+            </div>
+
+            <!-- Filter Section -->
+            <div class="filter-section">
+                <h3 style="margin-top: 0; margin-bottom: 1rem; color: #45B7D1;">🔎 Filters</h3>
+                <div class="filter-grid">
+                    <input type="text" id="filterGenre" placeholder="Filter by genre (Action, Drama...)" class="filter-input">
+                    <input type="number" id="filterYear" placeholder="Year (2024)" class="filter-input" min="1900" max="2026">
+                    <input type="number" id="filterRating" placeholder="Min rating (0-10)" class="filter-input" min="0" max="10" step="0.1">
+                </div>
+                <div style="display: flex; gap: 1rem;">
+                    <button onclick="applyFilters()" class="filter-btn">✓ Apply Filters</button>
+                    <button onclick="clearFilters()" class="filter-btn" style="background: linear-gradient(45deg, #999, #666);">⟲ Clear</button>
+                </div>
+            </div>
+
+            <!-- Results Info -->
+            <div class="results-info">
+                <p id="resultCount">Enter a search query to begin</p>
+            </div>
+
+            <!-- Results Grid with 3D Cards -->
+            <div class="movies-grid" id="searchResults" style="perspective: 1200px;">
+                <div style="grid-column: 1 / -1; text-align: center; color: #999; padding: 2rem;">
+                    Start your search above to discover amazing movies...
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2026 MovieUniverse. All rights reserved.</p>
+    </footer>
+
+    <script src="js/config.js"></script>
+    <script src="js/particles.js"></script>
+    <script src="js/voice.js?v=5"></script>
+    <script src="js/search.js?v=3"></script>
+
+    <script>
+        let allResults = [];
+        const apiUrl = API_BASE_URL;
+
+        /**
+         * Perform search and display results
+         */
+        async function performSearch() {
+            const queryInput = document.getElementById('searchQuery');
+            const query = queryInput.value.trim();
+            
+            if (!query) {
+                document.getElementById('resultCount').textContent = 'Please enter a search query';
+                return;
+            }
+
+            console.log(`🔍 Searching for: ${query}`);
+            
+            // Show loading skeleton screens
+            const resultsDiv = document.getElementById('searchResults');
+            resultsDiv.innerHTML = Array.from({length: 6}, () => `
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; height: 400px; background: rgba(255,255,255,0.05); border-radius: 12px; animation: pulse 1.5s infinite;"></div>
+            `).join('');
+
+            const startTime = performance.now();
+
+            try {
+                // Use searchManager for consistent API calls and logging
+                const movies = await searchManager.smartSearch(query);
+                const responseTime = Math.round(performance.now() - startTime);
+
+                allResults = Array.isArray(movies) ? movies : [];
+                
+                // Analytics logoing is already handled inside SearchManager methods in some cases,
+                // but let's be explicit if needed. SearchManager.smartSearch doesn't log by default.
+                if (searchManager.logSearch) {
+                    searchManager.logSearch(query, 'smart', allResults.length, responseTime);
+                }
+
+                displayResults(allResults, query);
+                console.log(`✓ Found ${allResults.length} results in ${responseTime}ms`);
+            } catch (error) {
+                console.error('Search error:', error);
+                document.getElementById('resultCount').textContent = '❌ Error performing search. Please try again.';
+                resultsDiv.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: #ff6b6b; padding: 2rem;">Error connecting to server. Please ensure the backend is running.</div>';
+            }
+        }
+
+        /**
+         * Apply filter criteria to current results
+         */
+        async function applyFilters() {
+            const genre = document.getElementById('filterGenre').value.toLowerCase().trim();
+            const year = document.getElementById('filterYear').value ? parseInt(document.getElementById('filterYear').value) : null;
+            const rating = document.getElementById('filterRating').value ? parseFloat(document.getElementById('filterRating').value) : null;
+            const mainQuery = document.getElementById('searchQuery').value.trim();
+
+            // If we have no results yet, but we have filters, let's fetch a base set
+            if (allResults.length === 0) {
+                if (mainQuery) {
+                    await performSearch();
+                } else if (genre || year || rating) {
+                    console.log("Browsing by filter...");
+                    document.getElementById('resultCount').textContent = '🛰️ Fetching movies for filtering...';
+                    try {
+                        const response = await fetch(`${apiUrl}/movies`); 
+                        const movies = await response.json();
+                        allResults = Array.isArray(movies) ? movies : [];
+                    } catch (err) {
+                        console.error('Error fetching base movies:', err);
+                    }
+                } else {
+                    alert('Please enter a search query or adjust filters to begin discovery.');
+                    return;
+                }
+            }
+
+            let filtered = allResults;
+
+            if (genre) {
+                filtered = filtered.filter(m => 
+                    m.genres && m.genres.some(g => g.toLowerCase().includes(genre))
+                );
+            }
+            if (year) {
+                filtered = filtered.filter(m => m.year === year);
+            }
+            if (rating) {
+                filtered = filtered.filter(m => m.imdbRating && m.imdbRating >= rating);
+            }
+
+            if (filtered.length === 0) {
+                document.getElementById('resultCount').textContent = 'No movies match your filters.';
+                document.getElementById('searchResults').innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: #999; padding: 3rem;">Try adjusting your filter criteria or broadening your search</div>';
+            } else {
+                displayResults(filtered, `${filtered.length} Filtered Result(s)`);
+            }
+        }
+
+        /**
+         * Clear all filters and show original results
+         */
+        function clearFilters() {
+            document.getElementById('filterGenre').value = '';
+            document.getElementById('filterYear').value = '';
+            document.getElementById('filterRating').value = '';
+            
+            if (allResults.length > 0) {
+                displayResults(allResults, 'All Results');
+            }
+        }
+
+        /**
+         * Generate a premium CSS-based poster when regular image is missing
+         */
+        function getPremiumPoster(movie) {
+            if (movie.poster && (movie.poster.startsWith('http') || movie.poster.startsWith('assets/'))) {
+                return `<img src="${movie.poster}" alt="${movie.title}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.parentElement.innerHTML=getPremiumFallback('${movie.title.replace(/'/g, "\\'")}')">`;
+            }
+            return getPremiumFallback(movie.title);
+        }
+
+        function getPremiumFallback(title) {
+            // Generate deterministic gradient based on title
+            const colors = [
+                ['#45B7D1', '#1a1a2e'],
+                ['#FF6B6B', '#1a1a2e'],
+                ['#4ECDC4', '#1a1a2e'],
+                ['#FFA07A', '#1a1a2e'],
+                ['#9B59B6', '#1a1a2e']
+            ];
+            const charCodeSum = title.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+            const colorPair = colors[charCodeSum % colors.length];
+            
+            return `
+                <div style="width: 100%; height: 100%; background: linear-gradient(135deg, ${colorPair[0]}, ${colorPair[1]}); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; text-align: center; position: relative; overflow: hidden;">
+                    <div style="position: absolute; top: -20%; left: -20%; width: 140%; height: 140%; background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%); opacity: 0.5;"></div>
+                    <span style="font-size: 4rem; margin-bottom: 1rem; filter: drop-shadow(0 0 10px rgba(255,255,255,0.3));">🎬</span>
+                    <h3 style="color: white; font-size: 1.4rem; margin: 0; text-transform: uppercase; letter-spacing: 2px; font-weight: 800; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);">${title}</h3>
+                    <div style="margin-top: 1rem; height: 3px; width: 40px; background: #45B7D1; border-radius: 2px;"></div>
+                </div>
+            `;
+        }
+
+        /**
+         * Display search results with 3D card effects
+         */
+        function displayResults(movies, searchDescription) {
+            const resultsDiv = document.getElementById('searchResults');
+            const countDiv = document.getElementById('resultCount');
+
+            countDiv.textContent = `Found ${movies.length} result(s) ${searchDescription ? 'for "' + searchDescription + '"' : ''}`;
+
+            if (movies.length === 0) {
+                resultsDiv.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #999;">
+                        <p style="font-size: 1.2rem;">🎬 No movies found</p>
+                        <p>Try a different search term or adjust your filters</p>
+                    </div>
+                `;
+                return;
+            }
+
+            resultsDiv.innerHTML = movies.map((movie, index) => `
+                <div class="movie-card-3d" style="animation-delay: ${index * 0.05}s; animation: slideInUp 0.6s ease-out forwards; opacity: 0; transform: translateY(30px);">
+                    <div class="card-inner">
+                        <!-- Front of Card (Movie Poster) -->
+                        <div class="card-front" onclick="goToMovie('${movie.id}')" style="cursor: pointer;">
+                            <div class="movie-poster" style="flex: 1; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); overflow: hidden;">
+                                ${getPremiumPoster(movie)}
+                            </div>
+                            <div style="padding: 1rem; text-align: center;">
+                                <h3 style="margin: 0.5rem 0; color: #45B7D1; font-size: 1rem;">${movie.title}</h3>
+                                <p class="year-rating" style="margin: 0.25rem 0; color: #999; font-size: 0.85rem;">
+                                    ${movie.year || 'N/A'} • ⭐ ${movie.imdbRating ? movie.imdbRating.toFixed(1) : 'N/A'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Back of Card (Movie Details) -->
+                        <div class="card-back" onclick="goToMovie('${movie.id}')" style="cursor: pointer;">
+                            <h4 style="margin-top: 0; color: #4ECDC4;">📺 ${movie.title}</h4>
+                            ${movie.plot ? `<p><strong>Plot:</strong> ${movie.plot.substring(0, 150)}...</p>` : ''}
+                            ${movie.director ? `<p><strong>Director:</strong> ${movie.director}</p>` : ''}
+                            ${movie.cast && movie.cast.length > 0 ? `<p><strong>Cast:</strong> ${movie.cast.slice(0, 2).join(', ')}</p>` : ''}
+                            ${movie.genres ? `<p><strong>Genres:</strong> ${movie.genres.join(', ')}</p>` : ''}
+                            <p style="margin-top: auto; text-align: center; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1);">
+                                <em>Click for details →</em>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Re-observe new elements for scroll animations
+            setupIntersectionObserver();
+        }
+
+        /**
+         * Setup Intersection Observer for scroll animations
+         */
+        function setupIntersectionObserver() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = '1';
+                        entry.target.style.transform = 'translateY(0)';
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            document.querySelectorAll('.movie-card-3d').forEach(el => {
+                observer.observe(el);
+            });
+            initDragScroll();
+        }
+
+        /**
+         * Enable click-drag (swipe) scroll for movies grid
+         */
+        function initDragScroll() {
+            document.querySelectorAll('.movies-grid').forEach(el => {
+                let isDown = false, startX, scrollLeft;
+                // Only apply drag to the grid, avoid text selection issues
+                el.style.userSelect = 'none';
+                
+                // Add grabbing state styles
+                el.addEventListener('mousedown', e => {
+                    isDown = true;
+                    el.style.cursor = 'grabbing';
+                    startX = e.pageX - el.offsetLeft;
+                    scrollLeft = el.scrollLeft;
+                });
+                
+                el.addEventListener('mouseleave', () => { 
+                    isDown = false; 
+                    el.style.cursor = 'default'; 
+                });
+                
+                el.addEventListener('mouseup', () => { 
+                    isDown = false; 
+                    el.style.cursor = 'default'; 
+                });
+                
+                el.addEventListener('mousemove', e => {
+                    if (!isDown) return;
+                    e.preventDefault();
+                    const x = e.pageX - el.offsetLeft;
+                    el.scrollLeft = scrollLeft - (x - startX) * 1.5;
+                });
+            });
+        }
+
+        /**
+         * Navigate to movie detail page
+         */
+        function goToMovie(id) {
+            sessionStorage.setItem('pendingMovieId', id);
+            window.location.href = `movie.html?id=${id}`;
+        }
+
+        /**
+         * Start voice search
+         */
+        function startVoiceSearch() {
+            if (!voiceManager || !voiceManager.isSupported()) {
+                alert('Voice search is not available in your browser', 'Check microphone permissions');
+                return;
+            }
+
+            startListening((transcript) => {
+                document.getElementById('searchQuery').value = transcript;
+                performSearch();
+            });
+        }
+
+        // ✅ AUTO-TRIGGER: read ?q= from URL and run search on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Try URL param first, then fall back to sessionStorage (for server redirects that drop params)
+            let query = new URLSearchParams(window.location.search).get('q');
+            if (!query) {
+                query = sessionStorage.getItem('pendingSearch');
+            }
+            // Clear sessionStorage after reading
+            sessionStorage.removeItem('pendingSearch');
+            
+            if (query) {
+                document.getElementById('searchQuery').value = query;
+                performSearch();
+            }
+            if (typeof setupSearchAutocomplete === 'function') {
+                setupSearchAutocomplete();
+            }
+        });
+    </script>
+</body>
+</html>
